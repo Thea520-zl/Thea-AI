@@ -1,0 +1,35 @@
+# 搜索关键词
+keywords:
+  - "治愈系IP"
+  - "治愈系动画"
+  - "治愈系视频"
+  - "治愈系插画"
+  - "治愈系原创"
+  - "IP治愈"
+
+# 调度时间 (cron 表达式: 每周一 09:00)
+schedule:
+  day_of_week: mon  # mon/tue/wed/thu/fri/sat/sun
+  hour: 9
+  minute: 0
+
+# 数据采集参数
+crawler:
+  max_pages_per_keyword: 3   # 每个关键词最多翻页数
+  max_posts_per_keyword: 50  # 每个关键词最多采集帖子数
+  min_delay: 3               # 请求最小间隔（秒）
+  max_delay: 8               # 请求最大间隔（秒）
+  headless: true             # 是否无头模式（首次登录建议false）
+
+# 分析参数
+analyzer:
+  hot_threshold_percentile: 80   # 热度分阈值（前20%为爆火）
+  wow_growth_threshold: 0.5      # 周环比增长阈值（50%）
+  comment_weight: 3              # 评论权重
+  collect_weight: 5              # 收藏权重
+
+# 报告参数
+report:
+  output_dir: reports/
+  top_n: 10                     # 报告展示的TOP N
+  suggested_topics_count: 5     # 建议选题数量

@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>小红书治愈系IP · 每周爆火选题报告</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts-wordcloud@2.1.0/dist/echarts-wordcloud.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+            background: #f5f5f5; color: #333; line-height: 1.6;
+        }
+        .container { max-width: 1100px; margin: 0 auto; padding: 24px; }
+        .header {
+            background: linear-gradient(135deg, #ff5a5f 0%, #ff7b7f 100%);
+            color: white; padding: 40px 32px; border-radius: 16px; margin-bottom: 24px;
+            box-shadow: 0 4px 20px rgba(255,90,95,0.3);
+        }
+        .header h1 { font-size: 28px; margin-bottom: 8px; }
+        .header .subtitle { opacity: 0.9; font-size: 15px; }
+        .header .week-label { font-size: 13px; opacity: 0.7; margin-top: 6px; }
+        .summary-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin-bottom: 24px; }
+        .card {
+            background: white; border-radius: 12px; padding: 20px; box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+            text-align: center;
+        }
+        .card .value { font-size: 32px; font-weight: 700; color: #ff5a5f; }
+        .card .value.green { color: #00b96b; }
+        .card .label { font-size: 13px; color: #999; margin-top: 4px; }
+        .section {
+            background: white; border-radius: 12px; padding: 24px; margin-bottom: 24px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+        }
+        .section h2 { font-size: 20px; margin-bottom: 16px; color: #222; border-left: 4px solid #ff5a5f; padding-left: 12px; }
+        .top-table { width: 100%; border-collapse: collapse; }
+        .top-table th, .top-table td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #f0f0f0; }
+        .top-table th { font-size: 12px; color: #999; font-weight: 500; text-transform: uppercase; }
+        .top-table td { font-size: 14px; }
+        .top-table .rank { font-weight: 700; color: #ff5a5f; }
+        .top-table .rank.top3 { color: #ffa940; }
+        .hot-badge {
+            background: #ff5a5f; color: white; padding: 2px 8px; border-radius: 10px;
+            font-size: 11px; margin-left: 6px;
+        }
+        .trend-badge {
+            background: #00b96b; color: white; padding: 2px 8px; border-radius: 10px;
+            font-size: 11px; margin-left: 6px;
+        }
+        .chart-container { width: 100%; height: 400px; margin: 16px 0; }
+        .wordcloud-container { width: 100%; height: 350px; margin: 16px 0; }
+        .suggestions { padding: 0; list-style: none; }
+        .suggestions li {
+            padding: 14px 16px; margin-bottom: 10px; background: #fff7f7;
+            border-left: 4px solid #ff5a5f; border-radius: 0 8px 8px 0;
+            font-size: 14px;
+        }
+        .topic-cluster {
+            display: inline-block; background: #fff0f0; color: #ff5a5f;
+            padding: 6px 14px; border-radius: 20px; margin: 4px 8px 4px 0;
+            font-size: 14px; cursor: default;
+        }
+        .topic-cluster.explosive { background: #ff5a5f; color: white; font-weight: 600; }
+        .footer { text-align: center; color: #bbb; font-size: 12px; padding: 16px; }
+        a { color: #ff5a5f; text-decoration: none; }
+        a:hover { text-decoration: underline; }
+    </style>
+</head>
+<body>
+<div class="container">
+
+    <!-- 头部 -->
+    <div class="header">
+        <h1>治愈系IP · 每周爆火选题报告</h1>
+        <div class="subtitle">小红书平台数据分析 | {{ week_label }}</div>
+        <div class="week-label">生成时间: {{ report_time }}</div>
+    </div>
+
+    <!-- 数据概览卡片 -->
+    <div class="summary-cards">
+        <div class="card">
+            <div class="value">{{ summary.total_posts }}</div>
+            <div class="label">采集帖子数</div>
+        </div>
+        <div class="card">
+            <div class="value">{{ summary.hot_posts_count }}</div>
+            <div class="label">爆火帖子数</div>
+        </div>
+        <div class="card">
+            <div class="value">{{ summary.avg_hot_score }}</div>
+            <div class="label">平均热度分</div>
+        </div>
+        <div class="card">
+            <div class="value">{{ summary.avg_likes }}</div>
+            <div class="label">平均点赞</div>
+        </div>
+        <div class="card">
+            <div class="value">{{ summary.avg_comments }}</div>
+            <div class="label">平均评论</div>
+        </div>
+        <div class="card">
+            <div class="value">{{ summary.avg_collects }}</div>
+            <div class="label">平均收藏</div>
+        </div>
+    </div>
+
+    <!-- TOP 10 爆火视频 -->
+    <div class="section">
+        <h2>TOP 10 爆火视频</h2>
+        <table class="top-table">
+            <thead>
+                <tr>
+                    <th>排名</th>
+                    <th>标题</th>
+                    <th>作者</th>
+                    <th>点赞</th>
+                    <th>评论</th>
+                    <th>收藏</th>
+                    <th>热度分</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#each top_posts}}
+                <tr>
+                    <td><span class="rank{{#if (lt @index 3)}} top3{{/if}}">{{ add @index 1 }}</span></td>
+                    <td>
+                        <a href="{{ url }}" target="_blank">{{ title }}</a>
+                        {{#if is_hot}}<span class="hot-badge">爆火</span>{{/if}}
+                    </td>
+                    <td>{{ author_name }}</td>
+                    <td>{{ likes }}</td>
+                    <td>{{ comments }}</td>
+                    <td>{{ collects }}</td>
+                    <td><strong>{{ hot_score }}</strong></td>
+                </tr>
+                {{/each}}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- 爆火选题词云 -->
+    <div class="section">
+        <h2>爆火选题关键词</h2>
+        <div class="wordcloud-container" id="wordcloud"></div>
+    </div>
+
+    <!-- 选题趋势对比 -->
+    <div class="section">
+        <h2>选题热度排行</h2>
+        <div class="chart-container" id="topicChart"></div>
+    </div>
+
+    <!-- 爆火选题簇 -->
+    <div class="section">
+        <h2>爆火选题聚类</h2>
+        <div>
+            {{#each trending_topics}}
+            <span class="topic-cluster{{#if is_explosive}} explosive{{/if}}">
+                {{ topic }} ({{ post_count }}条)
+                {{#if is_explosive}}🔥{{/if}}
+            </span>
+            {{/each}}
+        </div>
+    </div>
+
+    <!-- 建议选题 -->
+    <div class="section">
+        <h2>本周创作建议</h2>
+        <ul class="suggestions">
+            {{#each suggestions}}
+            <li>{{ this }}</li>
+            {{/each}}
+        </ul>
+    </div>
+
+    <div class="footer">
+        <p>数据来源: 小红书 · 自动生成于 {{ report_time }}</p>
+        <p>仅供创作参考，请勿用于商业用途</p>
+    </div>
+</div>
+
+<script>
+// 词云
+(function() {
+    var chart = echarts.init(document.getElementById('wordcloud'));
+    var option = {
+        tooltip: { show: true, formatter: function(p) { return p.name + ': ' + p.value + ' 次'; } },
+        series: [{
+            type: 'wordCloud',
+            shape: 'circle',
+            width: '90%',
+            height: '90%',
+            sizeRange: [14, 56],
+            rotationRange: [-30, 30],
+            gridSize: 8,
+            textStyle: {
+                fontFamily: 'PingFang SC, Microsoft YaHei, sans-serif',
+                color: function() {
+                    var colors = ['#ff5a5f', '#ff7b7f', '#ffa940', '#ffc069', '#ffd8bf',
+                                  '#ff7875', '#ff9c6e', '#ffc069', '#ffd591', '#ffe7ba'];
+                    return colors[Math.floor(Math.random() * colors.length)];
+                }
+            },
+            emphasis: { textStyle: { fontSize: 40, fontWeight: 'bold' } },
+            data: {{ wordcloud_data }}
+        }]
+    };
+    chart.setOption(option);
+    window.addEventListener('resize', function() { chart.resize(); });
+})();
+
+// 选题热度柱状图
+(function() {
+    var chart = echarts.init(document.getElementById('topicChart'));
+    var topics = {{ topic_chart_data }};
+    var option = {
+        tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+        grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+        xAxis: {
+            type: 'category',
+            data: topics.map(function(t) { return t.topic; }),
+            axisLabel: { rotate: 30, fontSize: 12 }
+        },
+        yAxis: { type: 'value', name: '总热度' },
+        series: [{
+            type: 'bar',
+            data: topics.map(function(t) { return t.total_hot_score; }),
+            itemStyle: {
+                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                    { offset: 0, color: '#ff7b7f' },
+                    { offset: 1, color: '#ff5a5f' }
+                ])
+            },
+            barWidth: '50%',
+            label: {
+                show: true, position: 'top',
+                formatter: function(p) { return p.value; }
+            }
+        }]
+    };
+    chart.setOption(option);
+    window.addEventListener('resize', function() { chart.resize(); });
+})();
+</script>
+</body>
+</html>
