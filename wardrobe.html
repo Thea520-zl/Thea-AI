@@ -1,0 +1,2007 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的衣橱管理系统</title>
+    <style>
+        /* ============================================
+           1. CSS 变量与全局重置
+           ============================================ */
+        :root {
+            --primary: #e91e63;
+            --primary-light: #fce4ec;
+            --primary-dark: #c2185b;
+            --bg: #f5f5f5;
+            --card-bg: #ffffff;
+            --text: #333333;
+            --text-secondary: #888888;
+            --border: #e0e0e0;
+            --shadow: 0 2px 8px rgba(0,0,0,0.08);
+            --shadow-lg: 0 4px 16px rgba(0,0,0,0.12);
+            --radius: 12px;
+            --radius-sm: 8px;
+            --fab-size: 56px;
+            --header-height: 56px;
+            --tab-height: 48px;
+            --filter-height: 44px;
+            --safe-bottom: env(safe-area-inset-bottom, 16px);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            max-width: 800px;
+            margin: 0 auto;
+            min-height: 100vh;
+            padding-bottom: calc(var(--fab-size) + 32px + var(--safe-bottom));
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+
+        /* ============================================
+           2. 顶部标题栏
+           ============================================ */
+        .header {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background: var(--primary);
+            color: white;
+            height: var(--header-height);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+        }
+
+        .header .icon {
+            font-size: 22px;
+            margin-right: 8px;
+        }
+
+        /* ============================================
+           3. Tab 导航栏
+           ============================================ */
+        .tab-bar {
+            position: sticky;
+            top: var(--header-height);
+            z-index: 99;
+            background: var(--card-bg);
+            display: flex;
+            border-bottom: 1px solid var(--border);
+            box-shadow: var(--shadow);
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 12px 16px;
+            border: none;
+            background: transparent;
+            font-size: 15px;
+            font-weight: 500;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .tab-btn.active {
+            color: var(--primary);
+            font-weight: 600;
+        }
+
+        .tab-btn.active::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 32px;
+            height: 3px;
+            background: var(--primary);
+            border-radius: 2px 2px 0 0;
+        }
+
+        .tab-count {
+            font-size: 12px;
+            background: var(--primary-light);
+            color: var(--primary);
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-weight: 600;
+        }
+
+        .tab-btn.active .tab-count {
+            background: var(--primary);
+            color: white;
+        }
+
+        /* ============================================
+           4. 分类筛选横滚条
+           ============================================ */
+        .filter-bar {
+            display: flex;
+            gap: 8px;
+            padding: 10px 16px;
+            overflow-x: auto;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+            background: var(--bg);
+            position: sticky;
+            top: calc(var(--header-height) + var(--tab-height));
+            z-index: 98;
+        }
+
+        .filter-bar::-webkit-scrollbar {
+            display: none;
+        }
+
+        .filter-chip {
+            flex-shrink: 0;
+            padding: 7px 16px;
+            border-radius: 20px;
+            border: 1.5px solid var(--border);
+            background: var(--card-bg);
+            font-size: 13px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: all 0.2s;
+            white-space: nowrap;
+            font-weight: 500;
+        }
+
+        .filter-chip.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        .filter-chip:active {
+            transform: scale(0.95);
+        }
+
+        /* ============================================
+           5. 主内容区
+           ============================================ */
+        .main-content {
+            padding: 16px;
+        }
+
+        /* ============================================
+           6. 衣物卡片网格
+           ============================================ */
+        .wardrobe-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+
+        @media (min-width: 480px) {
+            .wardrobe-grid {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+
+        @media (min-width: 768px) {
+            .wardrobe-grid {
+                grid-template-columns: repeat(4, 1fr);
+                gap: 16px;
+            }
+        }
+
+        .item-card {
+            background: var(--card-bg);
+            border-radius: var(--radius);
+            overflow: hidden;
+            box-shadow: var(--shadow);
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            position: relative;
+        }
+
+        .item-card:active {
+            transform: scale(0.97);
+        }
+
+        .item-card:hover {
+            box-shadow: var(--shadow-lg);
+            transform: translateY(-1px);
+        }
+
+        .item-card .card-img {
+            width: 100%;
+            aspect-ratio: 1;
+            object-fit: cover;
+            background: #fafafa;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 64px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .item-card .card-img img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .item-card .card-body {
+            padding: 10px 12px;
+        }
+
+        .item-card .card-name {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 4px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .item-card .card-color {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .color-dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            border: 1.5px solid #ddd;
+            flex-shrink: 0;
+        }
+
+        .item-card .card-delete {
+            position: absolute;
+            top: 6px;
+            right: 6px;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: rgba(0,0,0,0.5);
+            color: white;
+            border: none;
+            font-size: 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.2s;
+            line-height: 1;
+        }
+
+        .item-card:hover .card-delete,
+        .item-card:active .card-delete {
+            opacity: 1;
+        }
+
+        /* ============================================
+           7. 穿搭卡片
+           ============================================ */
+        .outfit-card {
+            background: var(--card-bg);
+            border-radius: var(--radius);
+            padding: 16px;
+            margin-bottom: 12px;
+            box-shadow: var(--shadow);
+            cursor: pointer;
+            transition: box-shadow 0.2s;
+        }
+
+        .outfit-card:hover {
+            box-shadow: var(--shadow-lg);
+        }
+
+        .outfit-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .outfit-name {
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .outfit-date {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .outfit-items {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .outfit-item-thumb {
+            width: 48px;
+            height: 48px;
+            border-radius: var(--radius-sm);
+            background: #fafafa;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            border: 1px solid var(--border);
+            overflow: hidden;
+            position: relative;
+        }
+
+        .outfit-item-thumb img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .outfit-item-name {
+            font-size: 10px;
+            color: var(--text-secondary);
+            text-align: center;
+            max-width: 48px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .outfit-item-wrap {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .outfit-delete {
+            background: none;
+            border: none;
+            color: #ccc;
+            font-size: 18px;
+            cursor: pointer;
+            padding: 4px;
+            transition: color 0.2s;
+            line-height: 1;
+        }
+
+        .outfit-delete:hover {
+            color: var(--primary);
+        }
+
+        /* ============================================
+           8. FAB 浮动按钮
+           ============================================ */
+        .fab {
+            position: fixed;
+            bottom: calc(var(--fab-size) / 2 + var(--safe-bottom));
+            right: 20px;
+            width: var(--fab-size);
+            height: var(--fab-size);
+            border-radius: 50%;
+            background: var(--primary);
+            color: white;
+            border: none;
+            font-size: 28px;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(233,30,99,0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 90;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .fab:active {
+            transform: scale(0.9);
+        }
+
+        .fab:hover {
+            box-shadow: 0 6px 20px rgba(233,30,99,0.5);
+            transform: scale(1.05);
+        }
+
+        /* ============================================
+           9. 弹窗 / 模态框
+           ============================================ */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 200;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            animation: fadeIn 0.2s;
+        }
+
+        @media (min-width: 480px) {
+            .modal-overlay {
+                align-items: center;
+            }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+
+        @keyframes scaleIn {
+            from { transform: scale(0.9); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .modal {
+            background: var(--card-bg);
+            border-radius: var(--radius) var(--radius) 0 0;
+            width: 100%;
+            max-height: 85vh;
+            overflow-y: auto;
+            animation: slideUp 0.3s ease-out;
+            padding-bottom: var(--safe-bottom);
+        }
+
+        @media (min-width: 480px) {
+            .modal {
+                border-radius: var(--radius);
+                max-width: 480px;
+                animation: scaleIn 0.2s ease-out;
+            }
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            background: var(--card-bg);
+            z-index: 1;
+        }
+
+        .modal-title {
+            font-size: 17px;
+            font-weight: 600;
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 22px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            padding: 4px;
+            line-height: 1;
+        }
+
+        .modal-body {
+            padding: 20px;
+        }
+
+        /* ============================================
+           10. 表单样式
+           ============================================ */
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 6px;
+            color: var(--text);
+        }
+
+        .form-input,
+        .form-select {
+            width: 100%;
+            padding: 10px 14px;
+            border: 1.5px solid var(--border);
+            border-radius: var(--radius-sm);
+            font-size: 15px;
+            font-family: inherit;
+            transition: border-color 0.2s;
+            background: white;
+        }
+
+        .form-input:focus,
+        .form-select:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px var(--primary-light);
+        }
+
+        .form-select {
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'%3E%3C/path%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 14px center;
+            padding-right: 36px;
+        }
+
+        /* 颜色选择器 */
+        .color-input-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .color-picker {
+            width: 40px;
+            height: 40px;
+            border: 2px solid var(--border);
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            padding: 2px;
+            flex-shrink: 0;
+        }
+
+        .color-picker::-webkit-color-swatch-wrapper {
+            padding: 0;
+        }
+
+        .color-picker::-webkit-color-swatch {
+            border-radius: 4px;
+            border: none;
+        }
+
+        .quick-colors {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 8px;
+        }
+
+        .quick-color-dot {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            border: 2px solid transparent;
+            cursor: pointer;
+            transition: transform 0.15s, border-color 0.15s;
+        }
+
+        .quick-color-dot:active {
+            transform: scale(0.85);
+        }
+
+        .quick-color-dot.selected {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px var(--primary-light);
+        }
+
+        /* 图片上传区域 */
+        .image-upload-area {
+            border: 2px dashed var(--border);
+            border-radius: var(--radius);
+            padding: 24px;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.2s, background 0.2s;
+            background: #fafafa;
+        }
+
+        .image-upload-area:hover {
+            border-color: var(--primary);
+            background: var(--primary-light);
+        }
+
+        .image-upload-area .upload-icon {
+            font-size: 40px;
+            margin-bottom: 8px;
+        }
+
+        .image-upload-area .upload-text {
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        .image-upload-area .upload-hint {
+            font-size: 11px;
+            color: #bbb;
+            margin-top: 4px;
+        }
+
+        .image-preview {
+            position: relative;
+            display: inline-block;
+            margin-top: 12px;
+        }
+
+        .image-preview img {
+            width: 120px;
+            height: 120px;
+            object-fit: cover;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border);
+        }
+
+        .image-preview .remove-image {
+            position: absolute;
+            top: -8px;
+            right: -8px;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #666;
+            color: white;
+            border: none;
+            font-size: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+        }
+
+        /* 提交按钮 */
+        .btn-primary {
+            width: 100%;
+            padding: 12px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: var(--radius-sm);
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+            font-family: inherit;
+        }
+
+        .btn-primary:active {
+            transform: scale(0.98);
+            background: var(--primary-dark);
+        }
+
+        .btn-primary:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        /* ============================================
+           11. 创建穿搭面板
+           ============================================ */
+        .select-item-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            max-height: 40vh;
+            overflow-y: auto;
+            padding: 4px;
+        }
+
+        @media (min-width: 480px) {
+            .select-item-grid {
+                grid-template-columns: repeat(4, 1fr);
+            }
+        }
+
+        .select-item-card {
+            background: var(--bg);
+            border-radius: var(--radius-sm);
+            padding: 10px;
+            text-align: center;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: all 0.2s;
+            position: relative;
+        }
+
+        .select-item-card.selected {
+            border-color: var(--primary);
+            background: var(--primary-light);
+        }
+
+        .select-item-card .check-mark {
+            position: absolute;
+            top: 4px;
+            right: 6px;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: var(--primary);
+            color: white;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .select-item-card.selected .check-mark {
+            opacity: 1;
+        }
+
+        .select-item-card .select-emoji {
+            font-size: 36px;
+            display: block;
+        }
+
+        .select-item-card .select-name {
+            font-size: 11px;
+            color: var(--text-secondary);
+            margin-top: 4px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .selected-count {
+            font-size: 13px;
+            color: var(--primary);
+            font-weight: 500;
+            margin-bottom: 12px;
+            text-align: center;
+        }
+
+        /* ============================================
+           12. Toast 提示
+           ============================================ */
+        .toast-container {
+            position: fixed;
+            top: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 300;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            pointer-events: none;
+        }
+
+        .toast {
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 500;
+            color: white;
+            animation: toastIn 0.3s ease-out;
+            pointer-events: auto;
+            white-space: nowrap;
+            text-align: center;
+            box-shadow: var(--shadow-lg);
+        }
+
+        @keyframes toastIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .toast.success { background: #4caf50; }
+        .toast.error { background: #f44336; }
+        .toast.info { background: #333; }
+
+        /* ============================================
+           13. 确认弹窗
+           ============================================ */
+        .confirm-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 250;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            animation: fadeIn 0.2s;
+        }
+
+        .confirm-dialog {
+            background: var(--card-bg);
+            border-radius: var(--radius);
+            padding: 24px;
+            width: 300px;
+            max-width: 90vw;
+            box-shadow: var(--shadow-lg);
+            animation: scaleIn 0.2s ease-out;
+        }
+
+        .confirm-message {
+            font-size: 15px;
+            margin-bottom: 20px;
+            line-height: 1.6;
+            text-align: center;
+        }
+
+        .confirm-buttons {
+            display: flex;
+            gap: 10px;
+        }
+
+        .confirm-buttons button {
+            flex: 1;
+            padding: 10px;
+            border-radius: var(--radius-sm);
+            font-size: 15px;
+            font-weight: 500;
+            cursor: pointer;
+            border: none;
+            font-family: inherit;
+            transition: opacity 0.2s;
+        }
+
+        .confirm-buttons button:active {
+            opacity: 0.8;
+        }
+
+        .btn-cancel {
+            background: var(--bg);
+            color: var(--text);
+        }
+
+        .btn-danger {
+            background: #f44336;
+            color: white;
+        }
+
+        /* ============================================
+           14. 空状态
+           ============================================ */
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--text-secondary);
+        }
+
+        .empty-state .empty-icon {
+            font-size: 64px;
+            margin-bottom: 16px;
+        }
+
+        .empty-state .empty-title {
+            font-size: 17px;
+            font-weight: 600;
+            color: var(--text);
+            margin-bottom: 8px;
+        }
+
+        .empty-state .empty-desc {
+            font-size: 14px;
+        }
+
+        /* ============================================
+           15. 存储用量条
+           ============================================ */
+        .storage-bar-wrap {
+            margin-top: 12px;
+            font-size: 11px;
+            color: var(--text-secondary);
+        }
+
+        .storage-bar {
+            height: 4px;
+            border-radius: 2px;
+            background: var(--border);
+            margin-top: 4px;
+            overflow: hidden;
+        }
+
+        .storage-bar-fill {
+            height: 100%;
+            border-radius: 2px;
+            background: var(--primary);
+            transition: width 0.3s;
+        }
+
+        .storage-bar-fill.warning {
+            background: #ff9800;
+        }
+
+        .storage-bar-fill.danger {
+            background: #f44336;
+        }
+
+        /* ============================================
+           16. 隐藏工具类
+           ============================================ */
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ===== 顶部标题栏 ===== -->
+    <header class="header">
+        <span class="icon">🏠</span> 我的衣橱管理系统
+    </header>
+
+    <!-- ===== Tab 导航栏 ===== -->
+    <nav class="tab-bar">
+        <button class="tab-btn active" data-tab="wardrobe" id="tabWardrobe">
+            👗 我的衣柜
+            <span class="tab-count" id="wardrobeCount">0</span>
+        </button>
+        <button class="tab-btn" data-tab="outfits" id="tabOutfits">
+            ✨ 我的穿搭
+            <span class="tab-count" id="outfitsCount">0</span>
+        </button>
+    </nav>
+
+    <!-- ===== 分类筛选横滚条 ===== -->
+    <div class="filter-bar" id="filterBar">
+        <button class="filter-chip active" data-filter="all">全部</button>
+        <!-- 动态生成其他分类选项 -->
+    </div>
+
+    <!-- ===== 主内容区 ===== -->
+    <main class="main-content" id="mainContent">
+        <!-- 动态渲染衣柜网格或穿搭列表 -->
+    </main>
+
+    <!-- ===== FAB 浮动按钮 ===== -->
+    <button class="fab" id="fabBtn" title="添加">+</button>
+
+    <!-- ===== Toast 容器 ===== -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- ===== 添加衣物弹窗（初始隐藏） ===== -->
+    <div class="modal-overlay hidden" id="addItemModal">
+        <div class="modal">
+            <div class="modal-header">
+                <span class="modal-title" id="modalTitle">添加新衣物</span>
+                <button class="modal-close" id="closeAddModal">✕</button>
+            </div>
+            <div class="modal-body">
+                <form id="itemForm" autocomplete="off">
+                    <!-- 衣物名称 -->
+                    <div class="form-group">
+                        <label class="form-label">衣物名称 *</label>
+                        <input type="text" class="form-input" id="inputName"
+                               placeholder="例如：白色纯棉T恤" maxlength="30" required>
+                    </div>
+
+                    <!-- 分类 -->
+                    <div class="form-group">
+                        <label class="form-label">分类 *</label>
+                        <select class="form-select" id="inputCategory" required>
+                            <option value="">请选择分类</option>
+                            <!-- 动态填充 -->
+                        </select>
+                    </div>
+
+                    <!-- 颜色 -->
+                    <div class="form-group">
+                        <label class="form-label">颜色</label>
+                        <div class="color-input-row">
+                            <input type="color" class="color-picker" id="inputColor" value="#333333">
+                            <input type="text" class="form-input" id="inputColorName"
+                                   placeholder="颜色名称（如：白色）" maxlength="10">
+                        </div>
+                        <div class="quick-colors" id="quickColors">
+                            <!-- 动态生成快捷颜色 -->
+                        </div>
+                    </div>
+
+                    <!-- 图片上传 -->
+                    <div class="form-group">
+                        <label class="form-label">上传图片（可选）</label>
+                        <div class="image-upload-area" id="imageUploadArea">
+                            <div class="upload-icon">📷</div>
+                            <div class="upload-text">点击上传或拖拽到此处</div>
+                            <div class="upload-hint">支持 JPG/PNG/WebP，建议小于 500KB</div>
+                        </div>
+                        <input type="file" id="inputImage" accept="image/*" class="hidden">
+                        <div class="image-preview hidden" id="imagePreview">
+                            <img id="previewImg" src="" alt="预览">
+                            <button type="button" class="remove-image" id="removeImage">✕</button>
+                        </div>
+                    </div>
+
+                    <!-- 提交按钮 -->
+                    <button type="submit" class="btn-primary" id="submitBtn">
+                        💾 保存衣物
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== 创建穿搭面板（初始隐藏） ===== -->
+    <div class="modal-overlay hidden" id="createOutfitModal">
+        <div class="modal">
+            <div class="modal-header">
+                <span class="modal-title">创建新穿搭</span>
+                <button class="modal-close" id="closeOutfitModal">✕</button>
+            </div>
+            <div class="modal-body">
+                <form id="outfitForm" autocomplete="off">
+                    <div class="form-group">
+                        <label class="form-label">穿搭名称 *</label>
+                        <input type="text" class="form-input" id="inputOutfitName"
+                               placeholder="例如：日常通勤装" maxlength="30" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">选择衣物（点击选择）</label>
+                        <div class="selected-count" id="selectedCount">已选: 0 件</div>
+                        <div class="select-item-grid" id="selectItemGrid">
+                            <!-- 动态填充衣柜衣物 -->
+                        </div>
+                    </div>
+                    <button type="submit" class="btn-primary">
+                        💾 保存穿搭
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== 确认删除弹窗容器 ===== -->
+    <div class="confirm-overlay hidden" id="confirmDialog">
+        <div class="confirm-dialog">
+            <div class="confirm-message" id="confirmMessage"></div>
+            <div class="confirm-buttons">
+                <button class="btn-cancel" id="confirmCancel">取消</button>
+                <button class="btn-danger" id="confirmOk">确认删除</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* ============================================
+           1. 常量与配置
+           ============================================ */
+
+        /** 衣物分类定义：key -> { 中文名, emoji图标 } */
+        const CATEGORIES = {
+            tops:         { cn: '上衣',   emoji: '👕' },
+            bottoms:      { cn: '下装',   emoji: '👖' },
+            dresses:      { cn: '连衣裙', emoji: '👗' },
+            outerwear:    { cn: '外套',   emoji: '🧥' },
+            shoes:        { cn: '鞋子',   emoji: '👟' },
+            accessories:  { cn: '配饰',   emoji: '👜' }
+        };
+
+        /** 所有分类 key 的列表，方便遍历 */
+        const CATEGORY_KEYS = Object.keys(CATEGORIES);
+
+        /** localStorage 键名 */
+        const STORAGE_KEY_WARDROBE = 'wardrobe_data';
+        const STORAGE_KEY_OUTFITS  = 'outfits_data';
+
+        /** 图片压缩参数 */
+        const IMAGE_MAX_LONG_SIDE = 300;   // 压缩后最长边像素
+        const IMAGE_JPEG_QUALITY  = 0.7;   // JPEG 压缩质量
+        const IMAGE_COMPRESS_THRESHOLD = 200 * 1024; // 超过 200KB 才压缩
+
+        /** 快捷颜色选项（常见服装颜色） */
+        const QUICK_COLORS = [
+            { hex: '#333333', name: '黑色' },
+            { hex: '#FFFFFF', name: '白色' },
+            { hex: '#9E9E9E', name: '灰色' },
+            { hex: '#1565C0', name: '深蓝' },
+            { hex: '#E53935', name: '红色' },
+            { hex: '#43A047', name: '绿色' },
+            { hex: '#FFEB3B', name: '黄色' },
+            { hex: '#795548', name: '棕色' },
+            { hex: '#F06292', name: '粉色' },
+            { hex: '#FF9800', name: '橙色' },
+            { hex: '#8D6E63', name: '卡其' },
+            { hex: '#B0BEC5', name: '牛仔蓝' },
+        ];
+
+        /* ============================================
+           2. 工具函数
+           ============================================ */
+
+        /**
+         * 生成唯一 ID
+         * @param {string} prefix - 前缀，如 'c' (衣物) 或 'o' (穿搭)
+         * @returns {string} 格式: 前缀_时间戳_随机字符串
+         */
+        function generateId(prefix) {
+            const timestamp = Date.now();
+            const random = Math.random().toString(36).substring(2, 8);
+            return `${prefix}_${timestamp}_${random}`;
+        }
+
+        /**
+         * 根据分类 key 获取中文名和 emoji
+         * @param {string} categoryKey
+         * @returns {{ cn: string, emoji: string }}
+         */
+        function getCategoryInfo(categoryKey) {
+            return CATEGORIES[categoryKey] || { cn: '未知', emoji: '❓' };
+        }
+
+        /**
+         * 格式化日期为简易中文格式
+         * @param {string} isoString - ISO 日期字符串
+         * @returns {string}
+         */
+        function formatDate(isoString) {
+            const d = new Date(isoString);
+            const now = new Date();
+            const diffDays = Math.floor((now - d) / (1000 * 60 * 60 * 24));
+
+            if (diffDays === 0) return '今天';
+            if (diffDays === 1) return '昨天';
+            if (diffDays < 7) return `${diffDays} 天前`;
+
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        }
+
+        /* ============================================
+           3. Toast 提示组件
+           ============================================ */
+
+        /**
+         * 显示 Toast 提示
+         * @param {string} message - 提示文字
+         * @param {string} type - 'success' | 'error' | 'info'
+         */
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            // 3 秒后自动移除
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.3s';
+                setTimeout(() => toast.remove(), 300);
+            }, 2500);
+        }
+
+        /* ============================================
+           4. 确认弹窗组件
+           ============================================ */
+
+        /**
+         * 显示确认弹窗，返回 Promise
+         * @param {string} message - 确认消息
+         * @returns {Promise<boolean>} - true=确认, false=取消
+         */
+        function showConfirm(message) {
+            return new Promise((resolve) => {
+                const overlay = document.getElementById('confirmDialog');
+                const msgEl = document.getElementById('confirmMessage');
+                const cancelBtn = document.getElementById('confirmCancel');
+                const okBtn = document.getElementById('confirmOk');
+
+                msgEl.textContent = message;
+                overlay.classList.remove('hidden');
+
+                function cleanup(result) {
+                    overlay.classList.add('hidden');
+                    cancelBtn.removeEventListener('click', onCancel);
+                    okBtn.removeEventListener('click', onOk);
+                    resolve(result);
+                }
+
+                function onCancel() { cleanup(false); }
+                function onOk() { cleanup(true); }
+
+                cancelBtn.addEventListener('click', onCancel);
+                okBtn.addEventListener('click', onOk);
+
+                // 点击遮罩层也可以取消
+                overlay.addEventListener('click', (e) => {
+                    if (e.target === overlay) onCancel();
+                });
+            });
+        }
+
+        /* ============================================
+           5. localStorage 数据层
+           ============================================ */
+
+        /**
+         * 从 localStorage 加载数据
+         * @param {string} key - 存储键名
+         * @returns {Array} 解析后的数组，失败时返回空数组
+         */
+        function loadData(key) {
+            try {
+                const raw = localStorage.getItem(key);
+                if (!raw) return [];
+                const data = JSON.parse(raw);
+                if (!Array.isArray(data)) return [];
+                return data;
+            } catch (e) {
+                console.error(`加载数据失败 (${key}):`, e);
+                return [];
+            }
+        }
+
+        /**
+         * 保存数据到 localStorage
+         * @param {string} key - 存储键名
+         * @param {Array} data - 要保存的数组
+         */
+        function saveData(key, data) {
+            try {
+                localStorage.setItem(key, JSON.stringify(data));
+            } catch (e) {
+                if (e.name === 'QuotaExceededError') {
+                    showToast('存储空间不足！请删除一些衣物或图片', 'error');
+                } else {
+                    showToast('保存失败，请重试', 'error');
+                }
+                throw e;
+            }
+        }
+
+        /**
+         * 计算 localStorage 使用情况
+         * @returns {{ used: number, total: number, percent: number }}
+         */
+        function getStorageUsage() {
+            let used = 0;
+            for (const key in localStorage) {
+                if (localStorage.hasOwnProperty(key)) {
+                    used += localStorage[key].length * 2; // UTF-16 编码，每字符2字节
+                }
+            }
+            // 大多数浏览器 localStorage 上限约 5MB
+            const total = 5 * 1024 * 1024;
+            return {
+                used,
+                total,
+                percent: Math.round((used / total) * 100)
+            };
+        }
+
+        /* ============================================
+           6. 应用状态（内存中的运行时数据）
+           ============================================ */
+
+        const state = {
+            wardrobe: [],           // 所有衣物
+            outfits: [],            // 所有穿搭
+            currentTab: 'wardrobe', // 当前主Tab: 'wardrobe' | 'outfits'
+            activeFilter: 'all',    // 当前分类筛选: 'all' | categoryKey
+            selectedItems: new Set(), // 穿搭创建时选中的衣物 ID 集合
+            editingItemId: null,    // 正在编辑的衣物 ID（null 表示新增）
+            tempImageBase64: null,  // 表单中临时选中的图片 base64
+        };
+
+        /** 初始化：从 localStorage 加载数据到内存 */
+        function initState() {
+            state.wardrobe = loadData(STORAGE_KEY_WARDROBE);
+            state.outfits = loadData(STORAGE_KEY_OUTFITS);
+        }
+
+        /* ============================================
+           7. 图片处理
+           ============================================ */
+
+        /**
+         * 将 File 对象转为 base64 字符串（自动压缩）
+         * @param {File} file - 图片文件
+         * @returns {Promise<string>} base64 字符串
+         */
+        function fileToBase64(file) {
+            return new Promise((resolve, reject) => {
+                // 先检查文件大小，小文件直接读取
+                if (file.size < IMAGE_COMPRESS_THRESHOLD) {
+                    const reader = new FileReader();
+                    reader.onload = (e) => resolve(e.target.result);
+                    reader.onerror = () => reject(new Error('读取图片失败'));
+                    reader.readAsDataURL(file);
+                    return;
+                }
+
+                // 大文件使用 Canvas 压缩
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const canvas = document.createElement('canvas');
+                        // 计算缩放比例
+                        let { width, height } = img;
+                        const maxSide = Math.max(width, height);
+                        if (maxSide > IMAGE_MAX_LONG_SIDE) {
+                            const ratio = IMAGE_MAX_LONG_SIDE / maxSide;
+                            width = Math.round(width * ratio);
+                            height = Math.round(height * ratio);
+                        }
+                        canvas.width = width;
+                        canvas.height = height;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, width, height);
+                        // 导出为 JPEG
+                        const compressed = canvas.toDataURL('image/jpeg', IMAGE_JPEG_QUALITY);
+                        resolve(compressed);
+                    };
+                    img.onerror = () => reject(new Error('图片加载失败'));
+                    img.src = e.target.result;
+                };
+                reader.onerror = () => reject(new Error('读取图片失败'));
+                reader.readAsDataURL(file);
+            });
+        }
+
+        /**
+         * 获取衣物显示内容（图片优先，没有则用 emoji）
+         * @param {Object} item - 衣物对象
+         * @returns {{ type: string, value: string }}
+         */
+        function getItemDisplay(item) {
+            if (item.image && item.image.length > 10) {
+                return { type: 'image', value: item.image };
+            }
+            return { type: 'emoji', value: item.emoji || getCategoryInfo(item.category).emoji };
+        }
+
+        /* ============================================
+           8. 根据 ID 查找衣物
+           ============================================ */
+
+        function findItemById(itemId) {
+            return state.wardrobe.find(item => item.id === itemId);
+        }
+
+        /**
+         * 检查某个衣物被哪些穿搭引用
+         * @param {string} itemId
+         * @returns {Array} 引用此衣物的穿搭列表
+         */
+        function findOutfitsByItemId(itemId) {
+            return state.outfits.filter(o => o.itemIds.includes(itemId));
+        }
+
+        /* ============================================
+           9. UI 渲染 —— 衣柜
+           ============================================ */
+
+        /** 渲染衣柜（根据 activeFilter 过滤） */
+        function renderWardrobe() {
+            const container = document.getElementById('mainContent');
+            const filteredItems = state.activeFilter === 'all'
+                ? state.wardrobe
+                : state.wardrobe.filter(item => item.category === state.activeFilter);
+
+            if (filteredItems.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-icon">👗</div>
+                        <div class="empty-title">
+                            ${state.activeFilter === 'all' ? '衣橱空空如也' : '该分类下暂无衣物'}
+                        </div>
+                        <div class="empty-desc">
+                            ${state.activeFilter === 'all' ? '点击右下角的 + 按钮添加第一件衣物吧！' : '试试其他分类，或添加新衣物'}
+                        </div>
+                    </div>`;
+                return;
+            }
+
+            let html = '<div class="wardrobe-grid">';
+            filteredItems.forEach(item => {
+                const display = getItemDisplay(item);
+                const catInfo = getCategoryInfo(item.category);
+                html += `
+                    <div class="item-card" data-item-id="${item.id}">
+                        <div class="card-img">
+                            ${display.type === 'image'
+                                ? `<img src="${escapeHtml(display.value)}"
+                                       alt="${escapeHtml(item.name)}"
+                                       onerror="this.parentElement.textContent='${catInfo.emoji}'">`
+                                : display.value}
+                        </div>
+                        <div class="card-body">
+                            <div class="card-name">${escapeHtml(item.name)}</div>
+                            <div class="card-color">
+                                <span class="color-dot" style="background:${escapeHtml(item.colorHex || '#ccc')}"></span>
+                                ${escapeHtml(item.colorName || catInfo.cn)}
+                            </div>
+                        </div>
+                        <button class="card-delete" data-action="delete" data-item-id="${item.id}">✕</button>
+                    </div>`;
+            });
+            html += '</div>';
+            container.innerHTML = html;
+
+            // 绑定删除按钮事件
+            container.querySelectorAll('[data-action="delete"]').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation(); // 防止触发卡片点击
+                    const itemId = btn.dataset.itemId;
+                    handleDeleteItem(itemId);
+                });
+            });
+        }
+
+        /** 渲染分类筛选标签 */
+        function renderFilterTabs() {
+            const filterBar = document.getElementById('filterBar');
+            let html = '<button class="filter-chip active" data-filter="all">全部</button>';
+
+            CATEGORY_KEYS.forEach(key => {
+                const cat = CATEGORIES[key];
+                const count = state.wardrobe.filter(item => item.category === key).length;
+                html += `<button class="filter-chip" data-filter="${key}">
+                    ${cat.emoji} ${cat.cn} (${count})
+                </button>`;
+            });
+
+            filterBar.innerHTML = html;
+
+            // 高亮当前激活的筛选
+            const activeChip = filterBar.querySelector(`[data-filter="${state.activeFilter}"]`);
+            if (activeChip) {
+                activeChip.classList.add('active');
+            }
+
+            // 绑定点击事件
+            filterBar.querySelectorAll('.filter-chip').forEach(chip => {
+                chip.addEventListener('click', () => {
+                    state.activeFilter = chip.dataset.filter;
+                    renderFilterTabs();
+                    renderWardrobe();
+                });
+            });
+        }
+
+        /** 更新 Tab 上的计数器 */
+        function updateCounts() {
+            document.getElementById('wardrobeCount').textContent = state.wardrobe.length;
+            document.getElementById('outfitsCount').textContent = state.outfits.length;
+        }
+
+        /* ============================================
+           10. UI 渲染 —— 穿搭
+           ============================================ */
+
+        /** 渲染穿搭列表 */
+        function renderOutfits() {
+            const container = document.getElementById('mainContent');
+
+            if (state.outfits.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-icon">✨</div>
+                        <div class="empty-title">还没有穿搭组合</div>
+                        <div class="empty-desc">点击右下角的 + 按钮创建你的第一套穿搭吧！</div>
+                    </div>`;
+                return;
+            }
+
+            let html = '';
+            // 按创建时间倒序排列（新的在上面）
+            const sortedOutfits = [...state.outfits].sort(
+                (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
+            );
+
+            sortedOutfits.forEach(outfit => {
+                const items = outfit.itemIds
+                    .map(id => findItemById(id))
+                    .filter(Boolean); // 过滤掉已被删除的衣物
+
+                let itemsHtml = '';
+                items.forEach(item => {
+                    const display = getItemDisplay(item);
+                    itemsHtml += `
+                        <div class="outfit-item-wrap">
+                            <div class="outfit-item-thumb">
+                                ${display.type === 'image'
+                                    ? `<img src="${escapeHtml(display.value)}" alt="${escapeHtml(item.name)}"
+                                           onerror="this.parentElement.textContent='${getCategoryInfo(item.category).emoji}'">`
+                                    : display.value}
+                            </div>
+                            <div class="outfit-item-name">${escapeHtml(item.name)}</div>
+                        </div>`;
+                });
+
+                html += `
+                    <div class="outfit-card">
+                        <div class="outfit-header">
+                            <span class="outfit-name">${escapeHtml(outfit.name)}</span>
+                            <div style="display:flex;align-items:center;gap:12px;">
+                                <span class="outfit-date">${formatDate(outfit.createdAt)}</span>
+                                <button class="outfit-delete" data-action="delete-outfit" data-outfit-id="${outfit.id}">✕</button>
+                            </div>
+                        </div>
+                        <div class="outfit-items">${itemsHtml}</div>
+                    </div>`;
+            });
+
+            container.innerHTML = html;
+
+            // 绑定删除按钮
+            container.querySelectorAll('[data-action="delete-outfit"]').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    handleDeleteOutfit(btn.dataset.outfitId);
+                });
+            });
+        }
+
+        /* ============================================
+           11. 添加 / 编辑衣物弹窗
+           ============================================ */
+
+        /** 打开添加衣物弹窗 */
+        function openAddItemModal() {
+            state.editingItemId = null;
+            state.tempImageBase64 = null;
+
+            document.getElementById('modalTitle').textContent = '添加新衣物';
+            document.getElementById('submitBtn').textContent = '💾 保存衣物';
+            document.getElementById('itemForm').reset();
+            document.getElementById('inputColor').value = '#333333';
+            document.getElementById('inputColorName').value = '';
+            document.getElementById('imagePreview').classList.add('hidden');
+            document.getElementById('imageUploadArea').classList.remove('hidden');
+            document.getElementById('previewImg').src = '';
+
+            document.getElementById('addItemModal').classList.remove('hidden');
+            document.getElementById('inputName').focus();
+        }
+
+        /** 关闭添加衣物弹窗 */
+        function closeAddItemModal() {
+            document.getElementById('addItemModal').classList.add('hidden');
+            state.editingItemId = null;
+            state.tempImageBase64 = null;
+        }
+
+        /** 处理添加衣物表单提交 */
+        function handleItemFormSubmit(e) {
+            e.preventDefault();
+
+            const name = document.getElementById('inputName').value.trim();
+            const category = document.getElementById('inputCategory').value;
+            const colorHex = document.getElementById('inputColor').value;
+            const colorName = document.getElementById('inputColorName').value.trim();
+            const image = state.tempImageBase64 || '';
+
+            // 表单验证
+            if (!name) {
+                showToast('请输入衣物名称', 'error');
+                return;
+            }
+            if (!category) {
+                showToast('请选择分类', 'error');
+                return;
+            }
+
+            const catInfo = getCategoryInfo(category);
+
+            const item = {
+                id: generateId('c'),
+                name,
+                category,
+                colorHex,
+                colorName: colorName || catInfo.cn,
+                image,
+                emoji: catInfo.emoji,
+                createdAt: new Date().toISOString(),
+            };
+
+            state.wardrobe.push(item);
+            saveData(STORAGE_KEY_WARDROBE, state.wardrobe);
+            closeAddItemModal();
+            showToast('衣物添加成功！', 'success');
+            refreshUI();
+        }
+
+        /* ============================================
+           12. 删除衣物
+           ============================================ */
+
+        async function handleDeleteItem(itemId) {
+            const item = findItemById(itemId);
+            if (!item) return;
+
+            // 检查穿搭引用
+            const referencingOutfits = findOutfitsByItemId(itemId);
+            let message = `确定要删除「${item.name}」吗？`;
+
+            if (referencingOutfits.length > 0) {
+                const names = referencingOutfits.map(o => `「${o.name}」`).join('、');
+                message += `\n\n⚠️ 这件衣物被 ${referencingOutfits.length} 个穿搭引用：${names}\n删除后这些穿搭中将移除此衣物。`;
+            }
+
+            const confirmed = await showConfirm(message);
+            if (!confirmed) return;
+
+            // 从衣柜中删除
+            state.wardrobe = state.wardrobe.filter(i => i.id !== itemId);
+
+            // 从所有穿搭中移除此衣物 ID
+            state.outfits = state.outfits.map(outfit => ({
+                ...outfit,
+                itemIds: outfit.itemIds.filter(id => id !== itemId),
+            }));
+
+            saveData(STORAGE_KEY_WARDROBE, state.wardrobe);
+            saveData(STORAGE_KEY_OUTFITS, state.outfits);
+            showToast(`已删除「${item.name}」`, 'success');
+            refreshUI();
+        }
+
+        /* ============================================
+           13. 创建穿搭
+           ============================================ */
+
+        /** 打开创建穿搭面板 */
+        function openCreateOutfitPanel() {
+            if (state.wardrobe.length === 0) {
+                showToast('请先添加衣物到衣橱', 'info');
+                return;
+            }
+
+            state.selectedItems.clear();
+            document.getElementById('outfitForm').reset();
+            document.getElementById('createOutfitModal').classList.remove('hidden');
+            document.getElementById('inputOutfitName').focus();
+            renderSelectItemGrid();
+        }
+
+        /** 关闭创建穿搭面板 */
+        function closeOutfitPanel() {
+            document.getElementById('createOutfitModal').classList.add('hidden');
+            state.selectedItems.clear();
+        }
+
+        /** 渲染穿搭创建时的衣物选择网格 */
+        function renderSelectItemGrid() {
+            const grid = document.getElementById('selectItemGrid');
+            const countEl = document.getElementById('selectedCount');
+
+            let html = '';
+            state.wardrobe.forEach(item => {
+                const isSelected = state.selectedItems.has(item.id);
+                const display = getItemDisplay(item);
+                html += `
+                    <div class="select-item-card ${isSelected ? 'selected' : ''}"
+                         data-select-id="${item.id}">
+                        <div class="check-mark">✓</div>
+                        <span class="select-emoji">
+                            ${display.type === 'image'
+                                ? `<img src="${escapeHtml(display.value)}" alt=""
+                                       style="width:36px;height:36px;object-fit:cover;border-radius:4px;"
+                                       onerror="this.parentElement.textContent='${getCategoryInfo(item.category).emoji}'">`
+                                : display.value}
+                        </span>
+                        <div class="select-name">${escapeHtml(item.name)}</div>
+                    </div>`;
+            });
+
+            grid.innerHTML = html;
+            countEl.textContent = `已选: ${state.selectedItems.size} 件`;
+
+            // 绑定点击事件
+            grid.querySelectorAll('.select-item-card').forEach(card => {
+                card.addEventListener('click', () => {
+                    const itemId = card.dataset.selectId;
+                    toggleItemSelection(itemId);
+                });
+            });
+        }
+
+        /** 切换衣物选中状态 */
+        function toggleItemSelection(itemId) {
+            if (state.selectedItems.has(itemId)) {
+                state.selectedItems.delete(itemId);
+            } else {
+                state.selectedItems.add(itemId);
+            }
+            renderSelectItemGrid();
+        }
+
+        /** 处理穿搭表单提交 */
+        function handleOutfitFormSubmit(e) {
+            e.preventDefault();
+
+            const name = document.getElementById('inputOutfitName').value.trim();
+
+            if (!name) {
+                showToast('请输入穿搭名称', 'error');
+                return;
+            }
+            if (state.selectedItems.size === 0) {
+                showToast('请至少选择一件衣物', 'error');
+                return;
+            }
+
+            const outfit = {
+                id: generateId('o'),
+                name,
+                itemIds: Array.from(state.selectedItems),
+                createdAt: new Date().toISOString(),
+            };
+
+            state.outfits.push(outfit);
+            saveData(STORAGE_KEY_OUTFITS, state.outfits);
+            closeOutfitPanel();
+            showToast('穿搭保存成功！', 'success');
+            refreshUI();
+        }
+
+        /* ============================================
+           14. 删除穿搭
+           ============================================ */
+
+        async function handleDeleteOutfit(outfitId) {
+            const outfit = state.outfits.find(o => o.id === outfitId);
+            if (!outfit) return;
+
+            const confirmed = await showConfirm(`确定要删除穿搭「${outfit.name}」吗？\n（不会删除其中的衣物）`);
+            if (!confirmed) return;
+
+            state.outfits = state.outfits.filter(o => o.id !== outfitId);
+            saveData(STORAGE_KEY_OUTFITS, state.outfits);
+            showToast(`已删除穿搭「${outfit.name}」`, 'success');
+            refreshUI();
+        }
+
+        /* ============================================
+           15. Tab 切换
+           ============================================ */
+
+        /** 切换主 Tab */
+        function switchTab(tabName) {
+            state.currentTab = tabName;
+
+            // 更新 Tab 按钮状态
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.tab === tabName);
+            });
+
+            // 控制筛选栏显示（只有衣柜模式需要）
+            const filterBar = document.getElementById('filterBar');
+            const fabBtn = document.getElementById('fabBtn');
+
+            if (tabName === 'wardrobe') {
+                filterBar.classList.remove('hidden');
+                fabBtn.textContent = '+';
+                fabBtn.title = '添加衣物';
+                renderFilterTabs();
+                renderWardrobe();
+            } else {
+                filterBar.classList.add('hidden');
+                fabBtn.textContent = '+';
+                fabBtn.title = '创建穿搭';
+                renderOutfits();
+            }
+
+            updateCounts();
+        }
+
+        /* ============================================
+           16. FAB 按钮逻辑
+           ============================================ */
+
+        function handleFabClick() {
+            if (state.currentTab === 'wardrobe') {
+                openAddItemModal();
+            } else {
+                openCreateOutfitPanel();
+            }
+        }
+
+        /* ============================================
+           17. 刷新全部 UI
+           ============================================ */
+
+        function refreshUI() {
+            updateCounts();
+            if (state.currentTab === 'wardrobe') {
+                renderFilterTabs();
+                renderWardrobe();
+            } else {
+                renderOutfits();
+            }
+        }
+
+        /* ============================================
+           18. HTML 转义（防 XSS）
+           ============================================ */
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        /* ============================================
+           19. 初始化分类下拉框
+           ============================================ */
+
+        function initCategorySelect() {
+            const select = document.getElementById('inputCategory');
+            CATEGORY_KEYS.forEach(key => {
+                const cat = CATEGORIES[key];
+                const option = document.createElement('option');
+                option.value = key;
+                option.textContent = `${cat.emoji} ${cat.cn}`;
+                select.appendChild(option);
+            });
+
+            // 穿搭创建面板的分类下拉框同理（不过此处不需要额外操作）
+        }
+
+        /* ============================================
+           20. 初始化快捷颜色
+           ============================================ */
+
+        function initQuickColors() {
+            const container = document.getElementById('quickColors');
+            QUICK_COLORS.forEach(qc => {
+                const dot = document.createElement('span');
+                dot.className = 'quick-color-dot';
+                dot.style.backgroundColor = qc.hex;
+                dot.title = qc.name;
+                dot.addEventListener('click', () => {
+                    document.getElementById('inputColor').value = qc.hex;
+                    document.getElementById('inputColorName').value = qc.name;
+                    // 更新选中状态
+                    container.querySelectorAll('.quick-color-dot').forEach(d => d.classList.remove('selected'));
+                    dot.classList.add('selected');
+                });
+                container.appendChild(dot);
+            });
+        }
+
+        /* ============================================
+           21. 初始化图片上传
+           ============================================ */
+
+        function initImageUpload() {
+            const uploadArea = document.getElementById('imageUploadArea');
+            const fileInput = document.getElementById('inputImage');
+            const previewDiv = document.getElementById('imagePreview');
+            const previewImg = document.getElementById('previewImg');
+            const removeBtn = document.getElementById('removeImage');
+
+            // 点击上传区域 → 触发文件选择
+            uploadArea.addEventListener('click', () => fileInput.click());
+
+            // 拖拽上传
+            uploadArea.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                uploadArea.style.borderColor = 'var(--primary)';
+                uploadArea.style.background = 'var(--primary-light)';
+            });
+
+            uploadArea.addEventListener('dragleave', () => {
+                uploadArea.style.borderColor = 'var(--border)';
+                uploadArea.style.background = '#fafafa';
+            });
+
+            uploadArea.addEventListener('drop', (e) => {
+                e.preventDefault();
+                uploadArea.style.borderColor = 'var(--border)';
+                uploadArea.style.background = '#fafafa';
+                const file = e.dataTransfer.files[0];
+                if (file) processImageFile(file);
+            });
+
+            // 文件选择
+            fileInput.addEventListener('change', () => {
+                const file = fileInput.files[0];
+                if (file) processImageFile(file);
+            });
+
+            // 移除图片
+            removeBtn.addEventListener('click', () => {
+                state.tempImageBase64 = null;
+                previewDiv.classList.add('hidden');
+                uploadArea.classList.remove('hidden');
+                fileInput.value = '';
+            });
+
+            async function processImageFile(file) {
+                // 验证文件类型
+                if (!file.type.startsWith('image/')) {
+                    showToast('请选择图片文件', 'error');
+                    return;
+                }
+
+                // 检查文件大小（大于10MB拒绝）
+                if (file.size > 10 * 1024 * 1024) {
+                    showToast('图片过大，请选择小于10MB的图片', 'error');
+                    return;
+                }
+
+                try {
+                    const base64 = await fileToBase64(file);
+                    state.tempImageBase64 = base64;
+                    previewImg.src = base64;
+                    previewDiv.classList.remove('hidden');
+                    uploadArea.classList.add('hidden');
+
+                    // 检查存储空间
+                    const usage = getStorageUsage();
+                    if (usage.percent > 80) {
+                        showToast(`⚠️ 存储空间已使用 ${usage.percent}%，建议清理旧衣物`, 'info');
+                    }
+                } catch (err) {
+                    showToast('图片处理失败，请重试', 'error');
+                    console.error('图片处理错误:', err);
+                }
+            }
+        }
+
+        /* ============================================
+           22. 事件绑定（集中管理）
+           ============================================ */
+
+        function bindEvents() {
+            // Tab 切换
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+            });
+
+            // FAB 按钮
+            document.getElementById('fabBtn').addEventListener('click', handleFabClick);
+
+            // 添加衣物弹窗
+            document.getElementById('closeAddModal').addEventListener('click', closeAddItemModal);
+            document.getElementById('addItemModal').addEventListener('click', (e) => {
+                if (e.target === e.currentTarget) closeAddItemModal();
+            });
+            document.getElementById('itemForm').addEventListener('submit', handleItemFormSubmit);
+
+            // 创建穿搭弹窗
+            document.getElementById('closeOutfitModal').addEventListener('click', closeOutfitPanel);
+            document.getElementById('createOutfitModal').addEventListener('click', (e) => {
+                if (e.target === e.currentTarget) closeOutfitPanel();
+            });
+            document.getElementById('outfitForm').addEventListener('submit', handleOutfitFormSubmit);
+
+            // 键盘快捷键：Esc 关闭弹窗
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    if (!document.getElementById('addItemModal').classList.contains('hidden')) {
+                        closeAddItemModal();
+                    } else if (!document.getElementById('createOutfitModal').classList.contains('hidden')) {
+                        closeOutfitPanel();
+                    }
+                }
+            });
+        }
+
+        /* ============================================
+           23. 应用入口 —— 初始化
+           ============================================ */
+
+        function init() {
+            initState();            // 加载数据
+            initCategorySelect();   // 填充分类下拉框
+            initQuickColors();      // 生成快捷颜色
+            initImageUpload();      // 配置图片上传
+            bindEvents();           // 绑定所有事件
+            switchTab('wardrobe');  // 默认显示衣柜
+            updateCounts();         // 更新计数
+        }
+
+        // DOM 加载完成后启动应用
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
